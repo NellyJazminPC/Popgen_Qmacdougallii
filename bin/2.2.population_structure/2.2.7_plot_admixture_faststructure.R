@@ -1,488 +1,111 @@
 #!/usr/bin/env Rscript
+# Purpose: canonical model-based structure figure, Option A, from saved results.
+# Dataset: 79 individuals, 2,056 complete biallelic SNPs (MAC>=3; LD500kb r2=0.2).
+# Inputs: results/population_structure/admixture_cv_summary.csv; replicate TSV;
+# faststructure_simple/faststructure_simple_chooseK_replicates.csv;
+# main_figure/Figure_model_based_structure_K2_coefficients.csv;
+# supplementary/Figure_S4_fastStructure_logistic_K2_consensus.csv;
+# selected ancestry_map_relief_medium_rightcoords_ancestry_legend.png.
+# Panel A: ADMIXTURE K=1:10, fivefold CV, ten runs/K; global assessment favors K=1.
+# Panel B: counts across ten simple-prior initializations, not probabilities:
+# lower-bound criterion K=1 in 10/10; effective-component criterion 1:4, 2:5, 3:1.
+# Panel C: secondary K=2 ancestry; ADMIXTURE replicate 2 / seed 1002 selected by
+# highest final log-likelihood; fastStructure logistic consensus of the five
+# highest-likelihood solutions after label alignment and averaging Q.
+# Alignment: Stephens algorithm through pophelper / label.switching.
+# Jensen-Shannon divergence is only a replicate-concordance diagnostic.
+# Logistic K=2 five-best mean JSD=0.0000512963749022069; K=3 remains unstable
+# among the five highest-likelihood runs (mean JSD about 0.21169937).
+# Panel D: exact existing R2 geographic map, right-hand panel, unchanged aspect.
+# Component colors do not encode predefined North/South populations.
+# Packages: ggplot2, patchwork, grid, png. Visualization only: no model fitting.
+# Outputs: results/population_structure/admixture_faststructure/
+# population_structure_model_based_ABCD.{png,pdf,tiff}.
+# Raster exports: 600 dpi; embedded map retains its original source resolution.
+# Run from project root; optional STRUCTURE_FIGURE_OUTPUT_DIR for a new folder.
+# Existing figure files are never overwritten.
+args <- commandArgs(trailingOnly=TRUE)
+root <- normalizePath(Sys.getenv("QMACD_PROJECT_ROOT", unset=getwd()), mustWork=TRUE)
+if (!file.exists(file.path(root,"metadata/Qmacdougallii_79ind_metadata.csv"))) stop("Run from the project root or set QMACD_PROJECT_ROOT")
+suppressPackageStartupMessages({library(ggplot2);library(patchwork);library(grid)})
+out<-Sys.getenv("STRUCTURE_FIGURE_OUTPUT_DIR",unset=file.path(root,"results/population_structure/admixture_faststructure"))
+dir.create(out,recursive=TRUE,showWarnings=FALSE)
+r<-file.path(root,'results/population_structure');sites<-c('CZ','MT','CY','MB','MC','LS','IT','CR','PZ')
+cols<-c(CZ='#D55E00',MT='#000000',CY='#F0E442',MB='#009E73',MC='#56B4E9',LS='#999999',IT='#E69F00',CR='#CC79A7',PZ='#0072B2')
+theme_set(theme_classic(base_size=12)+theme(plot.title=element_text(face='bold',size=13),plot.subtitle=element_text(size=10),legend.position='bottom',plot.margin=margin(10,12,10,12)))
+saveall<-function(p,n,w,h){for(e in c('png','pdf','tiff')){f<-file.path(out,paste0(n,'.',e));if(file.exists(f))stop('Refusing overwrite: ',f);ex<-if(e=='tiff')list(compression='lzw')else if(e=='pdf')list(device=cairo_pdf)else list();do.call(ggsave,c(list(filename=f,plot=p,width=w,height=h,dpi=600,bg='white'),ex))}}
 
-# Plot ADMIXTURE and fastStructure ancestry results for Quercus macdougallii.
-#
-# Public outputs reproduced by this script:
-#   1. ADMIXTURE cross-validation error for K = 1-10.
-#   2. ADMIXTURE ancestry proportions for K = 1 and K = 2.
-#   3. fastStructure ancestry proportions for K = 1 under the simple prior.
-#   4. fastStructure ancestry proportions for K = 2 under the logistic prior.
-#   5. A combined three-panel figure corresponding to panels A-C of Figure 6.
-#
-# The geographic map in panel D is not generated here because the coordinates
-# of this threatened microendemic species are not included in the public
-# metadata file.
-#
-# Run from the repository root or any subdirectory:
-#
-#   Rscript bin/2.2.population_structure/2.2.7_plot_admixture_faststructure.R
-
-required_packages <- c("ggplot2", "dplyr", "tidyr", "patchwork")
-
-missing_packages <- required_packages[
-  !vapply(required_packages, requireNamespace, logical(1), quietly = TRUE)
-]
-
-if (length(missing_packages) > 0) {
-  stop(
-    "Missing required R packages: ",
-    paste(missing_packages, collapse = ", "),
-    call. = FALSE
-  )
+consensus<-read.csv(file.path(r,"supplementary/Figure_S4_fastStructure_logistic_K2_consensus.csv"))
+profiles<-read.csv(file.path(r,"main_figure/Figure_model_based_structure_K2_coefficients.csv"))
+fq<-profiles[profiles$method=="fastStructure logistic, K = 2",]
+key<-function(z)paste(z$VCF_ID,z$cluster,sep="|")
+j<-match(key(fq),key(consensus))
+stopifnot(nrow(fq)==158L,!anyNA(j),identical(fq$ancestry,consensus$ancestry[j]))
+placement<-read.csv(file.path(r,"exploratory/20260925_R2_ancestry_legend/unchanged_map_placement.csv"))
+for (i in seq_len(nrow(placement))) {
+ z<-fq[fq$site==placement$site[i] & fq$component=="Ancestry component 1",]
+ stopifnot(nrow(z)==placement$n[i],abs(mean(z$ancestry)-placement$Q1_mean[i])<1e-12)
 }
+representatives<-read.csv(file.path(r,"supplementary/Figure_S2_ADMIXTURE_representative_runs.csv"))
+stopifnot(representatives$replicate[representatives$K==2]==2,representatives$seed[representatives$K==2]==1002)
+ck_check<-read.csv(file.path(r,"faststructure_simple/faststructure_simple_chooseK_replicates.csv"))
+stopifnot(nrow(ck_check)==10,all(ck_check$K_max_marginal_likelihood==1),identical(as.integer(table(factor(ck_check$K_components_used,levels=1:3))),c(4L,5L,1L)))
+mapfile<-Sys.getenv('ANCESTRY_MAP_FILE',unset=file.path(r,'admixture_faststructure/ancestry_map/ancestry_map_faststructure_K2.png'));im<-png::readPNG(mapfile)
+# Preserve the exact map aspect ratio, including coordinates and existing legend.
+# Headings use independent text grobs, leaving all plot and map geometry fixed.
+# Labels: 13 pt bold; titles: 12 pt bold; 16 pt top-to-top spacing.
+heading_grob <- function(letter,title,x,y) grobTree(
+ textGrob(letter,x=x,y=y,just=c('left','top'),gp=gpar(fontsize=13,fontface='bold')),
+ textGrob(title,x=x,y=y-unit(16,'pt'),just=c('left','top'),
+          gp=gpar(fontsize=12,fontface='bold',lineheight=1)))
+mp<-function(letter)wrap_elements(full=grobTree(
+ rasterGrob(im,width=unit(1,'snpc'),height=unit(dim(im)[1]/dim(im)[2],'snpc'),interpolate=FALSE),
+ heading_grob(letter,'Spatial distribution of secondary K = 2 ancestry',
+              unit(7,'pt'),unit(1,'npc')-unit(7,'pt'))))
 
-suppressPackageStartupMessages({
-  library(ggplot2)
-  library(dplyr)
-  library(tidyr)
-  library(patchwork)
-})
+q<-read.csv(file.path(r,'main_figure/Figure_model_based_structure_K2_coefficients.csv'));q$site<-factor(q$site,sites);q$component<-factor(q$component,c('Ancestry component 1','Ancestry component 2'));ids<-unique(q$VCF_ID);ids<-unlist(lapply(sites,function(s)ids[ids %in% q$VCF_ID[q$site==s]]));q$individual<-factor(q$VCF_ID,ids)
+bar<-function(method,title,sub=NULL){z<-q[q$method==method,];ggplot(z,aes(individual,ancestry,fill=component))+geom_col(width=1,position=position_stack(reverse=TRUE))+facet_grid(~site,scales='free_x',space='free_x')+scale_fill_manual(values=c('Ancestry component 1'='#0072B2','Ancestry component 2'='#E69F00'),drop=FALSE)+scale_y_continuous(breaks=c(0,.5,1),expand=c(0,0))+scale_x_discrete(expand=c(0,0))+labs(title=title,subtitle=sub,x='Individuals grouped by sampling site',y='Ancestry coefficient',fill=NULL)+theme(axis.text.x=element_blank(),axis.ticks.x=element_blank(),strip.background=element_blank(),strip.text=element_text(face='bold'),panel.spacing.x=unit(.08,'in'),legend.text=element_text(size=10))}
+b1<-bar('ADMIXTURE, K = 2','ADMIXTURE');b2<-bar('fastStructure logistic, K = 2','fastStructure logistic-prior consensus')
+rr<-read.delim(file.path(root,'data/1.4.population_structure/admixture_output/admixture_cv_replicates.tsv'));acv<-read.csv(file.path(r,'admixture_cv_summary.csv'))
+p1<-ggplot(rr,aes(K,CV_error))+geom_point(color='#336B8A',size=1.1,alpha=.55)+geom_errorbar(data=acv,aes(K,mean_CV_error,ymin=mean_CV_error-sd_CV_error,ymax=mean_CV_error+sd_CV_error),width=.18,inherit.aes=FALSE)+geom_line(data=acv,aes(K,mean_CV_error),inherit.aes=FALSE)+geom_point(data=acv,aes(K,mean_CV_error),inherit.aes=FALSE,size=1.8)+scale_x_continuous(breaks=1:10)+labs(title='A  ADMIXTURE model assessment',subtitle='Fivefold cross-validation; 10 runs per K',y='Fivefold CV error',x='K')
+ck<-read.csv(file.path(r,'faststructure_simple/faststructure_simple_chooseK_replicates.csv'));ct<-rbind(data.frame(K=ck$K_max_marginal_likelihood,criterion='Lower-bound criterion'),data.frame(K=ck$K_components_used,criterion='Effective-component criterion'));ct<-as.data.frame(table(factor(ct$K,levels=1:3),ct$criterion));names(ct)<-c('K','criterion','runs')
+p2<-ggplot(ct,aes(K,runs,fill=criterion))+geom_col(position=position_dodge(.8),width=.7)+scale_fill_manual(values=c('Effective-component criterion'='grey65','Lower-bound criterion'='#2C6079'))+scale_y_continuous(breaks=c(0,2,4,6,8,10),limits=c(0,10.5),expand=c(0,0))+labs(title='B  fastStructure model complexity —\nsimple prior',subtitle='10 independent initializations',y='Count of independent\ninitializations',x='Returned model complexity',fill=NULL)+theme(legend.text=element_text(size=9),legend.position='bottom')
+# A/B:C plotting-area heights are 0.50:1.50, with separate text/legend space.
+# Panel D retains its original geometry and pixel content.
+label_c<-wrap_elements(full=heading_grob('C','Secondary K = 2 ancestry patterns',
+ unit(46,'pt'),unit(1,'npc')+unit(3,'pt')),clip=FALSE)+
+ theme(plot.margin=margin(0,0,0,0))
 
-find_repo_root <- function(start = getwd()) {
-  current <- normalizePath(start, winslash = "/", mustWork = TRUE)
-
-  repeat {
-    has_git <- dir.exists(file.path(current, ".git"))
-    has_data <- dir.exists(file.path(current, "data"))
-    has_metadata <- dir.exists(file.path(current, "metadata"))
-
-    if (has_git && has_data && has_metadata) {
-      return(current)
-    }
-
-    parent <- dirname(current)
-
-    if (identical(parent, current)) {
-      stop(
-        "Repository root not found. Run this script from the repository ",
-        "root or one of its subdirectories.",
-        call. = FALSE
-      )
-    }
-
-    current <- parent
+pdf(NULL) # Device for grid unit conversion; no incidental Rplots.pdf.
+top<-wrap_plots(p1,p2,nrow=1)
+leftA<-wrap_plots(top,label_c,b1+theme(legend.position='none'),b2,ncol=1,heights=unit(c(.50,25,.75,.75),c('null','pt','null','null')))
+# Keep the established title-row metrics when separating labels from titles.
+# Replace only the rendered A/B heading grobs after layout calculation, so
+# plot regions, axes, legends and ancestry bars retain their exact positions.
+separate_headings <- function(g) {
+ if(inherits(g,'gtable')) {
+  for(i in seq_along(g$grobs)) {
+   child<-g$grobs[[i]]
+   txt<-if(inherits(child,'titleGrob') && length(child$children)) child$children[[1]]$label else NULL
+   if(identical(txt,'A  ADMIXTURE model assessment')) {
+    g$grobs[[i]]<-heading_grob('A','ADMIXTURE model assessment',unit(0,'npc'),unit(1,'npc'))
+   } else if(identical(txt,'B  fastStructure model complexity —\nsimple prior')) {
+    g$grobs[[i]]<-heading_grob('B','fastStructure model complexity — simple prior',unit(0,'npc'),unit(1,'npc'))
+   } else g$grobs[[i]]<-separate_headings(child)
   }
+ }
+ g
 }
-
-read_ancestry <- function(path, fam_ids, cluster_names) {
-  if (!file.exists(path)) {
-    stop("Missing ancestry file: ", path, call. = FALSE)
-  }
-
-  ancestry <- read.table(
-    path,
-    header = FALSE,
-    stringsAsFactors = FALSE,
-    check.names = FALSE
-  )
-
-  if (nrow(ancestry) != length(fam_ids)) {
-    stop(
-      "Unexpected number of rows in ", basename(path), ": ",
-      nrow(ancestry), " instead of ", length(fam_ids), ".",
-      call. = FALSE
-    )
-  }
-
-  if (ncol(ancestry) != length(cluster_names)) {
-    stop(
-      "Unexpected number of ancestry columns in ", basename(path), ": ",
-      ncol(ancestry), " instead of ", length(cluster_names), ".",
-      call. = FALSE
-    )
-  }
-
-  colnames(ancestry) <- cluster_names
-  ancestry$ID <- fam_ids
-
-  ancestry
+# Resolve layout on the export device, preserving its original font metrics.
+drawDetails.panel_heading_figure <- function(x,recording=TRUE) {
+ grid.draw(separate_headings(patchworkGrob(x$figure)))
 }
+figure<-grob(figure=wrap_plots(leftA,mp('D'),nrow=1,widths=c(1.6,1)),
+ cl='panel_heading_figure')
+saveall(figure,'population_structure_model_based_ABCD',16,9)
 
-prepare_long_ancestry <- function(ancestry, metadata, cluster_names) {
-  joined <- ancestry |>
-    left_join(metadata, by = "ID")
-
-  if (anyNA(joined$SITE_NAME) || anyNA(joined$NUM_SAMPLE)) {
-    missing_ids <- joined$ID[
-      is.na(joined$SITE_NAME) | is.na(joined$NUM_SAMPLE)
-    ]
-
-    stop(
-      "Metadata could not be matched for: ",
-      paste(missing_ids, collapse = ", "),
-      call. = FALSE
-    )
-  }
-
-  joined |>
-    mutate(
-      NUM_SAMPLE = as.numeric(NUM_SAMPLE),
-      individual = factor(ID, levels = ID[order(NUM_SAMPLE)])
-    ) |>
-    pivot_longer(
-      cols = all_of(cluster_names),
-      names_to = "cluster",
-      values_to = "ancestry"
-    ) |>
-    mutate(
-      cluster = factor(cluster, levels = cluster_names),
-      SITE_NAME = factor(
-        SITE_NAME,
-        levels = unique(SITE_NAME[order(NUM_SAMPLE)])
-      ),
-      ZONE = factor(
-        ZONE,
-        levels = c("NORTH", "SOUTH")
-      )
-    )
-}
-
-make_ancestry_plot <- function(data, title, cluster_colors) {
-  ggplot(
-    data,
-    aes(x = individual, y = ancestry, fill = cluster)
-  ) +
-    geom_col(width = 1) +
-    facet_grid(
-      cols = vars(ZONE, SITE_NAME),
-      scales = "free_x",
-      space = "free_x"
-    ) +
-    scale_fill_manual(
-      values = cluster_colors,
-      drop = FALSE
-    ) +
-    scale_y_continuous(
-      limits = c(0, 1),
-      breaks = c(0, 0.5, 1),
-      expand = c(0, 0)
-    ) +
-    labs(
-      title = title,
-      x = NULL,
-      y = "Ancestry proportion",
-      fill = NULL
-    ) +
-    theme_bw(base_size = 11) +
-    theme(
-      panel.spacing.x = grid::unit(0.08, "lines"),
-      panel.grid = element_blank(),
-      axis.text.x = element_blank(),
-      axis.ticks.x = element_blank(),
-      strip.background = element_rect(fill = "white"),
-      strip.text.x = element_text(size = 8),
-      legend.position = "right",
-      plot.title = element_text(face = "bold")
-    )
-}
-
-repo_root <- find_repo_root()
-
-metadata_path <- file.path(
-  repo_root,
-  "metadata",
-  "Qmacdougalli_79ind_.csv"
-)
-
-fam_path <- file.path(
-  repo_root,
-  "data",
-  "structure_formats",
-  "qmacd_ref_gen_rob.fam"
-)
-
-admixture_dir <- file.path(
-  repo_root,
-  "data",
-  "1.4.population_structure",
-  "admixture_output"
-)
-
-faststructure_dir <- file.path(
-  repo_root,
-  "data",
-  "1.4.population_structure",
-  "faststructure_output"
-)
-
-output_dir <- file.path(
-  repo_root,
-  "results",
-  "population_structure"
-)
-
-dir.create(output_dir, recursive = TRUE, showWarnings = FALSE)
-
-if (!file.exists(metadata_path)) {
-  stop("Missing metadata file: ", metadata_path, call. = FALSE)
-}
-
-if (!file.exists(fam_path)) {
-  stop("Missing PLINK FAM file: ", fam_path, call. = FALSE)
-}
-
-metadata <- read.csv(
-  metadata_path,
-  stringsAsFactors = FALSE,
-  check.names = FALSE
-)
-
-required_metadata_columns <- c(
-  "ID",
-  "SITE_NAME",
-  "ZONE",
-  "NUM_SAMPLE"
-)
-
-missing_metadata_columns <- setdiff(
-  required_metadata_columns,
-  colnames(metadata)
-)
-
-if (length(missing_metadata_columns) > 0) {
-  stop(
-    "Missing metadata columns: ",
-    paste(missing_metadata_columns, collapse = ", "),
-    call. = FALSE
-  )
-}
-
-if (anyDuplicated(metadata$ID)) {
-  stop("The metadata ID column contains duplicates.", call. = FALSE)
-}
-
-fam <- read.table(
-  fam_path,
-  header = FALSE,
-  stringsAsFactors = FALSE
-)
-
-if (ncol(fam) < 2) {
-  stop("Unexpected PLINK FAM format.", call. = FALSE)
-}
-
-fam_ids <- fam[[2]]
-
-if (anyDuplicated(fam_ids)) {
-  stop("The PLINK FAM file contains duplicate sample IDs.", call. = FALSE)
-}
-
-if (!setequal(fam_ids, metadata$ID)) {
-  only_fam <- setdiff(fam_ids, metadata$ID)
-  only_metadata <- setdiff(metadata$ID, fam_ids)
-
-  stop(
-    "Sample IDs differ between the PLINK FAM file and metadata.\n",
-    "Only in FAM: ", paste(only_fam, collapse = ", "), "\n",
-    "Only in metadata: ", paste(only_metadata, collapse = ", "),
-    call. = FALSE
-  )
-}
-
-# ADMIXTURE cross-validation error
-
-choose_k_path <- file.path(admixture_dir, "chooseK.txt")
-
-if (!file.exists(choose_k_path)) {
-  stop("Missing ADMIXTURE chooseK file: ", choose_k_path, call. = FALSE)
-}
-
-choose_k_lines <- readLines(choose_k_path, warn = FALSE)
-
-choose_k <- data.frame(
-  K = as.integer(
-    sub(
-      ".*CV error \\(K=([0-9]+)\\).*",
-      "\\1",
-      choose_k_lines
-    )
-  ),
-  CV_error = as.numeric(
-    sub(
-      ".*:\\s*([0-9.]+)\\s*$",
-      "\\1",
-      choose_k_lines
-    )
-  )
-) |>
-  arrange(K)
-
-if (anyNA(choose_k$K) || anyNA(choose_k$CV_error)) {
-  stop("Could not parse ADMIXTURE cross-validation values.", call. = FALSE)
-}
-
-cv_plot <- ggplot(choose_k, aes(x = K, y = CV_error)) +
-  geom_line() +
-  geom_point(size = 2) +
-  scale_x_continuous(breaks = choose_k$K) +
-  labs(
-    x = "K",
-    y = "Cross-validation error"
-  ) +
-  theme_bw(base_size = 12)
-
-ggsave(
-  filename = file.path(output_dir, "admixture_cv_error.png"),
-  plot = cv_plot,
-  width = 7,
-  height = 5,
-  dpi = 300
-)
-
-# Cluster labels are arbitrary. The column assignments below preserve the
-# orientation used in the manuscript figures.
-
-cluster_colors <- c(
-  K1 = "#0072B2",
-  K2 = "#E69F00"
-)
-
-admixture_k1 <- read_ancestry(
-  file.path(
-    admixture_dir,
-    "qmacd_ref_gen_rob.1.Q"
-  ),
-  fam_ids,
-  cluster_names = "K1"
-)
-
-admixture_k2 <- read_ancestry(
-  file.path(
-    admixture_dir,
-    "qmacd_ref_gen_rob.2.Q"
-  ),
-  fam_ids,
-  cluster_names = c("K2", "K1")
-)
-
-faststructure_simple_k1 <- read_ancestry(
-  file.path(
-    faststructure_dir,
-    "qmacd_ref_gen_rob.simple.1.meanQ"
-  ),
-  fam_ids,
-  cluster_names = "K1"
-)
-
-faststructure_logistic_k2 <- read_ancestry(
-  file.path(
-    faststructure_dir,
-    "qmacd_ref_gen_rob.logistic.2.meanQ"
-  ),
-  fam_ids,
-  cluster_names = c("K2", "K1")
-)
-
-admixture_k1_long <- prepare_long_ancestry(
-  admixture_k1,
-  metadata,
-  cluster_names = "K1"
-)
-
-admixture_k2_long <- prepare_long_ancestry(
-  admixture_k2,
-  metadata,
-  cluster_names = c("K1", "K2")
-)
-
-faststructure_simple_k1_long <- prepare_long_ancestry(
-  faststructure_simple_k1,
-  metadata,
-  cluster_names = "K1"
-)
-
-faststructure_logistic_k2_long <- prepare_long_ancestry(
-  faststructure_logistic_k2,
-  metadata,
-  cluster_names = c("K1", "K2")
-)
-
-plot_admixture_k1 <- make_ancestry_plot(
-  admixture_k1_long,
-  "ADMIXTURE, K = 1",
-  cluster_colors["K1"]
-)
-
-plot_faststructure_k1 <- make_ancestry_plot(
-  faststructure_simple_k1_long,
-  "fastStructure, K = 1, simple prior",
-  cluster_colors["K1"]
-)
-
-plot_admixture_k2 <- make_ancestry_plot(
-  admixture_k2_long,
-  "ADMIXTURE, K = 2",
-  cluster_colors
-)
-
-plot_faststructure_k2 <- make_ancestry_plot(
-  faststructure_logistic_k2_long,
-  "fastStructure, K = 2, logistic prior",
-  cluster_colors
-)
-
-panel_a <- (
-  plot_admixture_k1 +
-    labs(title = "ADMIXTURE")
-) / (
-  plot_faststructure_k1 +
-    labs(title = "fastStructure, simple prior")
-) +
-  plot_annotation(title = "A) K = 1")
-
-plot_admixture_k2_panel <- plot_admixture_k2 +
-  labs(title = "B) ADMIXTURE, K = 2")
-
-plot_faststructure_k2_panel <- plot_faststructure_k2 +
-  labs(title = "C) fastStructure, K = 2, logistic prior")
-
-combined_figure <- panel_a /
-  plot_admixture_k2_panel /
-  plot_faststructure_k2_panel +
-  plot_layout(heights = c(2, 1, 1))
-
-ggsave(
-  filename = file.path(
-    output_dir,
-    "figure6_population_structure_panels_A-C.png"
-  ),
-  plot = combined_figure,
-  width = 12,
-  height = 14,
-  dpi = 300
-)
-
-ggsave(
-  filename = file.path(output_dir, "admixture_K1.png"),
-  plot = plot_admixture_k1,
-  width = 12,
-  height = 4,
-  dpi = 300
-)
-
-ggsave(
-  filename = file.path(output_dir, "faststructure_simple_K1.png"),
-  plot = plot_faststructure_k1,
-  width = 12,
-  height = 4,
-  dpi = 300
-)
-
-ggsave(
-  filename = file.path(output_dir, "admixture_K2.png"),
-  plot = plot_admixture_k2,
-  width = 12,
-  height = 4,
-  dpi = 300
-)
-
-ggsave(
-  filename = file.path(output_dir, "faststructure_logistic_K2.png"),
-  plot = plot_faststructure_k2,
-  width = 12,
-  height = 4,
-  dpi = 300
-)
-
-message("Population-structure plots were written to:")
-message(output_dir)
+inputs<-file.path(r,c("admixture_cv_summary.csv","faststructure_simple/faststructure_simple_chooseK_replicates.csv","main_figure/Figure_model_based_structure_K2_coefficients.csv","supplementary/Figure_S4_fastStructure_logistic_K2_consensus.csv"))
+inputs<-c(inputs,mapfile)
+write.csv(data.frame(path=inputs,md5=unname(tools::md5sum(inputs))),file.path(out,"input_checksums.csv"),row.names=FALSE)
+capture.output(sessionInfo(),file=file.path(out,"sessionInfo.txt"))
+message("Canonical ancestry and map means verified; Option A exported to ",out)

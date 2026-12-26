@@ -1,24 +1,31 @@
 # Sample metadata
 
-This directory contains public metadata for the 79 *Quercus
-macdougallii* individuals included in the population genomic analyses.
+This directory contains sample metadata for the 79 *Quercus macdougallii* individuals from nine sampling sites across three municipalities in the Sierra Juárez, Oaxaca, Mexico.
 
 ## File
 
-`Qmacdougalli_79ind_.csv`
+`Qmacdougallii_79ind_metadata.csv`
 
-The file contains one row per individual and 11 columns:
+The file contains one row per individual and seven columns.
 
-- `SITE_NAME`: ordered sampling-site code.
-- `ID`: individual identifier.
-- `MUN`: municipality.
-- `NUM_IND`: original numeric identifier.
-- `SITE_NUM`: sampling-site label.
-- `POP`: population grouping.
-- `NOM_IND`: sample identifier.
-- `specie`: species name.
-- `POP_ASIG`: assigned population.
-- `ZONE`: geographic zone (`NORTH` or `SOUTH`).
-- `NUM_SAMPLE`: combined site and individual identifier.
+| Column | Description |
+|---|---|
+| `VCF_ID` | Individual identifier matching the sample names in the VCF files. |
+| `ID` | Individual identifier within the sampling site. |
+| `SITE_NAME` | Sampling-site code with its original numeric prefix. |
+| `SITE_ORDER_NS` | Sampling-site code ordered geographically from north to south. |
+| `ZONE` | Geographic sector (`NORTH` or `SOUTH`). |
+| `MUN` | Municipality of origin. |
+| `NUM_SAMPLE` | Combined numeric site code and individual identifier. |
 
-The dataset includes nine sampling sites from three municipalities.
+## Usage
+
+Use `VCF_ID` to match individuals between the metadata and genotype files.
+
+For geographic comparisons and visualization, sampling sites follow the north-to-south order defined by `SITE_ORDER_NS`:
+
+**CZ → MT → CY → MB → MC → LS → IT → CR → PZ**
+
+The `ZONE` variable represents geographic sectors and does not imply genetically distinct populations.
+
+Individual geographic coordinates are excluded to protect the locations of this endangered species.
