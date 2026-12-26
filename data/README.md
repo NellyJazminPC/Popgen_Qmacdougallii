@@ -1,94 +1,80 @@
 # Data
 
-This directory contains input documentation, selected intermediate
-files, and lightweight data products used in the population genomic
-analyses of *Quercus macdougallii*.
+This directory organizes the input data and supporting files for the population genomic analyses of *Quercus macdougallii*. All paths beginning with `data/` are relative to the repository root.
 
-The filtered VCF used in this study is available from Zenodo:
+## 1. Download and place the VCF files
 
-`https://doi.org/10.5281/zenodo.20548053`
+Download both uncompressed VCF files from [Zenodo, version 3](https://doi.org/10.5281/zenodo.25084660). Both contain complete genotypes for the same 79 individuals from nine sampling sites. The reference genome is the *Quercus robur* PM1N haploid assembly.
 
-Large sequencing files, reference genomes, complete assembly outputs,
-and locally generated program-specific formats are not distributed
-through GitHub.
+Create the following directories if needed, then save each file under its original name.
 
-## Directory overview
+| Dataset | Filename on Zenodo | Destination directory |
+|---|---|---|
+| SNP-only | [`qmacd_T01_qrob_NS79_biallelic_SNPs.vcf`](https://zenodo.org/api/records/25084660/files/qmacd_T01_qrob_NS79_biallelic_SNPs.vcf/content) | `data/1.3.assembly_variant_calling/filtered/` |
+| All-sites | [`qmacd_T01_qrob_NS79_allsites_callable190060.vcf`](https://zenodo.org/api/records/25084660/files/qmacd_T01_qrob_NS79_allsites_callable190060.vcf/content) | `data/1.3.assembly_variant_calling/derived/diversity/` |
 
-### `raw/`
+The **SNP-only VCF** contains 5,385 strictly biallelic SNPs. The **all-sites VCF** contains the same SNPs plus 184,675 invariant callable positions, for a total of 190,060 positions.
 
-Documents the original genotyping-by-sequencing reads for the 79
-individuals included in the study.
+For pixy, create a BGZF-compressed copy of the all-sites VCF and a tabix index. Run these commands from the repository root with bgzip and tabix installed:
 
-### `1.0.quality_analysis/`
+```bash
+vcf="data/1.3.assembly_variant_calling/derived/diversity/qmacd_T01_qrob_NS79_allsites_callable190060.vcf"
+bgzip -k "$vcf"
+tabix -p vcf "${vcf}.gz"
+```
 
-Documents the initial quality assessment of the raw sequencing reads
-with FastQC.
+## 2. Analysis-specific datasets
 
-### `1.1.filter/`
+We derived the population structure and outlier screening panels independently from the SNP-only VCF.
 
-Documents the read-trimming step and the three trimmed-read datasets
-evaluated during assembly.
+| Panel | Filtering criteria | SNPs | Applications |
+|---|---|---:|---|
+| Canonical SNP panel | No additional allele-frequency or linkage disequilibrium (LD) filtering | 5,385 | Genetic diversity, population differentiation, private allelic richness, folded site-frequency spectrum and candidate allele frequencies |
+| Population structure | Minor allele count ≥ 3 (3,112 SNPs), followed by LD pruning in 500 kb windows at an r² threshold of 0.2 | 2,056 | PCA, DAPC, ADMIXTURE and fastStructure |
+| Outlier screening | Minor allele frequency ≥ 0.05, equivalent to a minor allele count ≥ 8 | 1,867 | pcadapt, BayeScan and OutFLANK |
 
-### `1.2.post-filter_quality_analysis/`
+The workflow generates the two derived VCFs at the following paths:
 
-Documents the FastQC assessment performed after read trimming.
+- **Population structure:** `data/1.3.assembly_variant_calling/derived/structure/qmacd_T01_qrob_NS79_MAC3_LD500kb_R2_0.2.vcf`
+- **Outlier screening:** `data/1.6.snp_outlier_detection/main_maf05/variants.vcf`
 
-### `1.3.assembly_variant_calling/`
+We used the all-sites VCF to estimate nucleotide diversity (π), Watterson’s θ and Tajima’s D. For demographic inference, we used the folded site-frequency spectrum from the SNP-only VCF and a callable sequence length of 190,060 bp from the all-sites VCF.
 
-Contains documentation and selected summaries from the ipyrad assembly
-and variant-calling stage.
+See Supplementary Table S2 for details on read trimming, allele filtering and LD pruning.
 
-The assembly based on the *Quercus robur* reference genome and the
-`trim01` read dataset was selected for downstream analyses.
+## 3. Directory structure
 
-### `1.4.population_structure/`
+### Sequence processing and variant calling
 
-Contains retained ADMIXTURE and fastStructure outputs used to evaluate
-population structure.
+| Directory | Contents |
+|---|---|
+| [`raw/`](raw/) | Documentation of the original single-end GBS reads and sample naming conventions |
+| [`1.0.quality_analysis/`](1.0.quality_analysis/) | Initial read quality assessment with FastQC |
+| [`1.1.filter/`](1.1.filter/) | Read-trimming treatments and file naming conventions |
+| [`1.2.post-filter_quality_analysis/`](1.2.post-filter_quality_analysis/) | Quality assessment of trimmed reads |
+| [`1.3.assembly_variant_calling/`](1.3.assembly_variant_calling/) | Assembly, variant calling and filtering summaries, including documentation of the reference-based assembly |
 
-### `1.6.snp_outlier_detection/`
+### Population genomic analyses
 
-Contains BayeScan input and output files used in candidate SNP
-detection.
+| Directory | Contents |
+|---|---|
+| [`1.4.population_structure/`](1.4.population_structure/) | Ancestry coefficient matrices and model-selection summaries from ADMIXTURE and fastStructure |
+| [`1.5.demography/`](1.5.demography/) | Site-frequency spectrum files and documentation for demographic inference |
+| [`1.6.snp_outlier_detection/`](1.6.snp_outlier_detection/) | Input files and intermediate outputs for candidate SNP detection |
+| [`1.7.sequence_annotation/`](1.7.sequence_annotation/) | Representative locus sequences and BLAST queries |
+| [`1.8.outlier_allele_frequencies/`](1.8.outlier_allele_frequencies/) | Variant identifiers and reference and alternate alleles for allele-frequency plots |
 
-### `1.7.sequence_annotation/`
+### Reference genomes and supporting files
 
-Contains representative sequences and BLAST query sequences for the
-candidate loci.
+| Directory | Contents |
+|---|---|
+| [`reference_genomes/`](reference_genomes/) | Reference genome filenames, sources and documentation for *Q. robur* and *Q. lobata* |
+| [`structure_formats/`](structure_formats/) | Population maps and documentation of program-specific genotype formats |
 
-### `1.5.demography/`
+## 4. Related directories
 
-Contains site-frequency-spectrum files and Stairway Plot outputs used
-in the demographic-history analyses.
+- [`metadata/`](../metadata/) contains sample identifiers and sampling-site assignments.
+- [`bin/`](../bin/) contains scripts, notebooks and instructions for data preparation and analysis.
+- [`results/`](../results/) is the local destination for generated tables, figures, logs and intermediate outputs.
 
-### `1.8.outlier_allele_frequencies/`
-
-Contains the curated table of coding candidate SNPs used to generate
-the allele dosage and frequency plots.
-
-The table reports the reference (`REF`) and alternate (`ALT`) alleles
-recorded in the VCF.
-
-### `reference_genomes/`
-
-Documents the *Q. robur* and *Quercus lobata* reference genomes used
-during assembly and sequence annotation.
-
-The genome files and indexes are retained locally because of their
-size.
-
-### `structure_formats/`
-
-Contains the population maps used in demographic analyses and
-documents the locally generated genotype formats used by downstream
-scripts.
-
-## Additional directories
-
-Sample metadata are stored under `metadata/`.
-
-Generated tables, figures, logs, and intermediate outputs are written
-under `results/`.
-
-Specific files and preparation steps are described in the README within
-each analysis directory.
+Raw reads, reference genome assemblies and large intermediate files are excluded from version control.
