@@ -1,28 +1,7 @@
-# Raw sequencing data
+# Raw GBS reads
 
-This directory represents the input stage of the GBS preprocessing workflow for *Quercus macdougallii*.
+Place one 150 bp single-end FASTQ file per individual in `data/raw/`. The [sample metadata](../../metadata/Qmacdougallii_79ind_metadata.csv) list the 79 expected identifiers in `VCF_ID`.
 
-It originally contained the raw single-end FASTQ files generated for 79 individuals. These files were used as input for the initial quality assessment and for read trimming.
+Each filename starts with the exact `VCF_ID`, optionally followed by an underscore and a suffix. Both `.fastq` and `.fastq.gz` are accepted. For example, use either `CY_01_S170.fastq` or `CY_01_S170_R1_001.fastq.gz` for the same individual.
 
-The raw FASTQ files followed sample-specific naming patterns beginning with identifiers such as:
-
-```text
-CR_01_S115
-CZ_01_S100
-PZ_01_S161
-```
-
-and were expected to be stored as compressed files:
-
-```text
-<sample_identifier>*.fastq.gz
-```
-
-The raw sequencing files are not included in this repository because of their size and data-management considerations. This directory is retained through this README to document the expected input location and preserve the workflow structure.
-
-The raw reads were used by:
-
-```text
-bin/1.0.quality_analysis.sh
-bin/1.1.filter_trimmomatic.sh
-```
+[Initial FastQC](../../bin/1.0.quality_analysis.sh) and [Trimmomatic](../../bin/1.1.filter_trimmomatic.sh) both read these files directly. Keep raw reads and local links outside version control.

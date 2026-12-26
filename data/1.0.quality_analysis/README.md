@@ -1,36 +1,10 @@
-# Initial quality assessment
+# Initial read quality
 
-This directory corresponds to the initial quality-control assessment of the raw GBS reads for *Quercus macdougallii*.
+[Stage 1.0](../../bin/1.0.quality_analysis.sh) runs FastQC 0.11.9 on the [raw reads](../raw/README.md) before trimming.
 
-The raw single-end FASTQ files from 79 individuals were evaluated with FastQC v0.11.9 before read trimming with Trimmomatic.
+For each of the 79 individuals, FastQC writes an HTML report and a ZIP archive with the underlying statistics. For example, `CY_01_S170_R1_001.fastq.gz` produces the following files in this directory.
 
-The analysis was performed using:
+- `CY_01_S170_R1_001_fastqc.html`
+- `CY_01_S170_R1_001_fastqc.zip`
 
-```text
-bin/1.0.quality_analysis.sh
-```
-
-The script used the raw compressed FASTQ files expected in:
-
-```text
-data/raw/
-```
-
-and wrote the FastQC reports to:
-
-```text
-data/1.0.quality_analysis/
-```
-
-FastQC generated one quality report for each raw sequencing file. These reports were used to inspect sequence-quality profiles before read trimming.
-
-The individual FastQC reports are not included in the public repository because they are intermediate and reproducible outputs and would add a large number of files. They can be regenerated using the corresponding script when the raw FASTQ files and FastQC v0.11.9 are available.
-
-The software version is also documented in:
-
-```text
-bin/software/README.md
-```
-
-This directory is retained through this README to preserve the preprocessing workflow structure.
-
+Use the reports to inspect read quality before comparing it with [post-trimming quality](../1.2.post-filter_quality_analysis/README.md).

@@ -1,29 +1,24 @@
 # Bioinformatics software
 
-This directory was used locally to store bioinformatics software required by
-the preprocessing, assembly, and SNP-filtering workflow.
+## Read processing requirements (1.0–1.2)
 
-The software installations and executable files are not distributed through
-this repository. The corresponding scripts retain the commands used during
-the analyses.
+Use Bash, Python 3 (standard library) and Java. The scripts read sample identifiers from the `VCF_ID` column of the [metadata CSV](../../metadata/Qmacdougallii_79ind_metadata.csv).
 
-## Software versions
+| Software | Purpose | Setup |
+|---|---|---|
+| [FastQC 0.11.9](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/) | Assess raw and trimmed reads | Install `fastqc` on `PATH`, place it at `bin/software/FastQC/fastqc`, or set `FASTQC` to the executable path. |
+| [Trimmomatic 0.39](http://www.usadellab.org/cms/?page=trimmomatic) | Apply three independent single-end trimming treatments | Place the JAR at `bin/software/Trimmomatic-0.39/trimmomatic-0.39.jar` or set `TRIMMOMATIC_JAR` to its absolute path. |
+| [MultiQC 1.18](https://multiqc.info/) | Summarize all post-trimming FastQC reports | Activate an environment with `multiqc` on `PATH` before stage 1.2. |
 
-### FastQC v0.11.9
+FastQC uses 4 threads by default and Trimmomatic uses 10. Set `FASTQC_THREADS` or `TRIM_THREADS` to adjust these values.
 
-Used to assess the quality of the raw and trimmed sequencing reads.
+### References
 
-- Software: [FastQC](https://www.bioinformatics.babraham.ac.uk/projects/fastqc/)
-- Citation: Andrews S (2010). FastQC: A Quality Control Tool for High
-  Throughput Sequence Data.
+- Andrews S (2010). FastQC: A Quality Control Tool for High Throughput Sequence Data.
+- Bolger AM, Lohse M, Usadel B (2014). Trimmomatic: a flexible trimmer for Illumina sequence data. *Bioinformatics* 30:2114–2120.
+- Ewels P, Magnusson M, Lundin S, Käller M (2016). [MultiQC: summarize analysis results for multiple tools and samples in a single report](https://doi.org/10.1093/bioinformatics/btw354). *Bioinformatics* 32:3047–3048.
 
-### Trimmomatic v0.39
-
-Used to generate the three alternative trimmed-read datasets.
-
-- Software: [Trimmomatic](http://www.usadellab.org/cms/?page=trimmomatic)
-- Citation: Bolger AM, Lohse M, Usadel B (2014). Trimmomatic: a flexible
-  trimmer for Illumina sequence data. *Bioinformatics* 30:2114–2120.
+## Assembly and variant calling software
 
 ### ipyrad v0.9.85
 

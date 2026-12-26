@@ -17,31 +17,29 @@ bash bin/2.2.population_structure/2.2.5_run_admixture.sh
 
 Other scripts retained from earlier stages may still use relative paths based on their original workflow. Consult the README associated with each stage before running those analyses.
 
-The local `.Rproj` file used during development is not included because it may contain machine-specific settings. Generated outputs are written to `results/`, which is intentionally excluded from version control unless a lightweight derived result is explicitly retained for reproducibility.
+Stages 1.0–1.2 write local outputs under `data/` by default. Keep FASTQ files, symbolic links and generated quality reports outside version control.
 
-## 1.0 Initial quality assessment
+## 1.0–1.2 Read quality and trimming
 
-### `1.0.quality_analysis.sh`
+These steps start from the original 150 bp single-end GBS reads for 79 *Quercus macdougallii* individuals. To start from the two VCF files on Zenodo, follow the [data guide](../data/README.md) and skip these steps.
 
-Performs the initial quality assessment of the 79 raw single-end GBS read files using FastQC.
+Use one [raw FASTQ file](../data/raw/README.md) per `VCF_ID` in the [sample metadata](../metadata/Qmacdougallii_79ind_metadata.csv). See [software requirements](software/README.md) before running the commands from the repository root.
 
-## 1.1 Read trimming
+| Stage | Script | Expected output |
+|---|---|---|
+| 1.0 | [Initial FastQC](1.0.quality_analysis.sh) | [79 FastQC reports](../data/1.0.quality_analysis/README.md) |
+| 1.1 | [Trimmomatic](1.1.filter_trimmomatic.sh) | [237 trimmed FASTQ files](../data/1.1.filter/README.md) |
+| 1.2 | [FastQC and MultiQC](1.2.post-filter_quality_analysis.sh) | [237 FastQC reports and one MultiQC summary](../data/1.2.post-filter_quality_analysis/README.md) |
 
-### `1.1.filter_trimmomatic.sh`
+```bash
+bash bin/1.0.quality_analysis.sh
+bash bin/1.1.filter_trimmomatic.sh
+bash bin/1.2.post-filter_quality_analysis.sh
+```
 
-Processes the raw reads with Trimmomatic using three alternative trimming strategies:
+Append `--check` to a command to check its inputs and software paths without processing reads. Stage 1.2 requires the trimmed files from stage 1.1.
 
-- `trim01`
-- `trim02`
-- `trim03`
-
-These alternative datasets were evaluated before assembly and variant calling.
-
-## 1.2 Post-filter quality assessment
-
-### `1.2.post-filter_quality_analysis.sh`
-
-Runs FastQC independently on the three trimmed-read datasets to compare their quality profiles and assess their suitability for downstream analyses.
+The scripts protect existing outputs. For a separate run, set `QMACD_DATA_DIR` to an absolute path containing a `raw/` subdirectory. The three scripts will write their outputs under that path.
 
 ## 1.3 Assembly and variant calling
 
